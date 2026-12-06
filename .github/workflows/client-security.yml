@@ -6,29 +6,27 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      matrix:
-        node: ['14.21.3', '22']
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '22'
       - name: Install locked client
         working-directory: client
         run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
+      - name: Exercise patched transitive consumers
+        working-directory: client
+        run: node security-compat.cjs
       - name: Build actual client
         working-directory: client
         env:
           CI: 'true'
         run: yarn build
       - name: Install isolated browser harness
-        if: matrix.node == '22'
         run: npm install --prefix "$RUNNER_TEMP/browser" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.64.1
       - name: Exercise built client and real server in Chromium
-        if: matrix.node == '22'
         run: |
           cd server
           yarn install --frozen-lockfile --ignore-scripts --non-interactive

@@ -11,6 +11,14 @@
     "react-router-dom": "^5.2.0",
     "react-scripts": "5.0.1"
   },
+  "resolutions": {
+    "css-minimizer-webpack-plugin/serialize-javascript": "^7.0.5",
+    "rollup-plugin-terser/serialize-javascript": "^7.0.5",
+    "http-proxy-agent/@tootallnate/once": "^2.0.1",
+    "jsonpath/underscore": "^1.13.8",
+    "**/sockjs/websocket-driver": "^0.8.0",
+    "**/faye-websocket/websocket-driver": "^0.8.0"
+  },
   "proxy": "http://localhost:3001/",
   "scripts": {
     "start": "react-scripts start",
