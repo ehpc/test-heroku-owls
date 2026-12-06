@@ -18,7 +18,9 @@ jobs:
           node-version: '22'
       - name: Resolve Yarn classic lock without scripts
         working-directory: client
-        run: yarn upgrade --ignore-scripts --non-interactive
+        run: |
+          yarn install --ignore-scripts --non-interactive
+          yarn upgrade --ignore-scripts --non-interactive
       - uses: actions/upload-artifact@v4
         with:
           name: client-lock
