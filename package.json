@@ -21,6 +21,6 @@
   },
   "homepage": "https://github.com/ehpc/test-heroku-owls#readme",
   "engines": {
-    "node": "14.x"
+    "node": "22.x"
   }
 }
