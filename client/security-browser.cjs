@@ -20,7 +20,18 @@ const { chromium } = require('playwright-core');
     assert.ok(dialogs.includes('Wasssssuuup'), 'actual server API response must reach the client');
     await page.getByRole('link', { name: 'Home', exact: true }).click();
     await page.getByText('HOME', { exact: true }).waitFor();
-    console.log('Built client, real server API and both browser routes passed.');
+    await page.close();
+    const offline = await browser.newPage();
+    await offline.goto('http://127.0.0.1:3001/robots.txt');
+    await offline.evaluate(async () => {
+      await navigator.serviceWorker.register('/service-worker.js');
+      await navigator.serviceWorker.ready;
+    });
+    await offline.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await offline.context().setOffline(true);
+    await offline.goto('http://127.0.0.1:3001/test');
+    await offline.getByText('TEST', { exact: true }).waitFor();
+    console.log('Built client, real server API, browser routes and optional offline navigation passed.');
   } finally {
     await browser.close();
   }
