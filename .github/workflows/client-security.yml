@@ -16,6 +16,9 @@ jobs:
       - name: Install locked client
         working-directory: client
         run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
+      - name: Exercise actual ESLint cache invalidation
+        working-directory: client
+        run: node security-eslint-cache.cjs
       - name: Build actual client
         working-directory: client
         env:
