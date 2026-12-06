@@ -16,9 +16,6 @@ jobs:
       - name: Install locked client
         working-directory: client
         run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
-      - name: Exercise patched transitive consumers
-        working-directory: client
-        run: node security-compat.cjs
       - name: Build actual client
         working-directory: client
         env:
@@ -26,13 +23,14 @@ jobs:
         run: yarn build
       - name: Install isolated browser harness
         run: npm install --prefix "$RUNNER_TEMP/browser" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.64.1
-      - name: Exercise built client and real server in Chromium
+      - name: Exercise production and development clients with the real server in Chromium
         run: |
           cd server
           yarn install --frozen-lockfile --ignore-scripts --non-interactive
           node index.js > "$RUNNER_TEMP/server.log" 2>&1 &
           pid=$!
-          trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$RUNNER_TEMP/server.log"; fi; kill "$pid" 2>/dev/null || true' EXIT
+          vitepid=''
+          trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$RUNNER_TEMP/server.log"; test ! -f "$RUNNER_TEMP/vite.log" || cat "$RUNNER_TEMP/vite.log"; fi; test -z "$vitepid" || kill "$vitepid" 2>/dev/null || true; kill "$pid" 2>/dev/null || true' EXIT
           ready=0
           for attempt in $(seq 1 30); do
             if curl --silent --fail http://127.0.0.1:3001/api/test > /dev/null; then ready=1; break; fi
@@ -40,6 +38,15 @@ jobs:
           done
           if [ "$ready" != 1 ]; then exit 1; fi
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node "$GITHUB_WORKSPACE/client/security-browser.cjs"
+          (cd "$GITHUB_WORKSPACE/client" && HOST=127.0.0.1 PORT=3000 exec ./node_modules/.bin/vite --strictPort > "$RUNNER_TEMP/vite.log" 2>&1) &
+          vitepid=$!
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3000/ > /dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then exit 1; fi
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node "$GITHUB_WORKSPACE/client/security-dev-browser.cjs"
   existing-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -57,7 +64,7 @@ jobs:
         working-directory: client
         env:
           CI: 'true'
-        run: yarn test --watchAll=false --runInBand
+        run: yarn test
   compare-advisories:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

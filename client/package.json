@@ -3,31 +3,30 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "@testing-library/jest-dom": "^4.2.4",
+    "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^9.3.2",
     "@testing-library/user-event": "^7.1.2",
     "react": "^16.13.1",
     "react-dom": "^16.13.1",
     "react-router-dom": "^5.2.0",
-    "react-scripts": "5.0.1",
-    "workbox-core": "^6.6.1",
-    "workbox-precaching": "^6.6.1",
-    "workbox-routing": "^6.6.1"
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1"
   },
-  "resolutions": {
-    "**/css-minimizer-webpack-plugin/serialize-javascript": "^7.0.5",
-    "**/rollup-plugin-terser/serialize-javascript": "^7.0.5",
-    "**/http-proxy-agent/@tootallnate/once": "^2.0.1",
-    "**/jsonpath/underscore": "^1.13.8",
-    "**/sockjs/websocket-driver": "^0.8.0",
-    "**/faye-websocket/websocket-driver": "^0.8.0"
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.2.0",
+    "eslint": "^8.57.1",
+    "eslint-config-react-app": "^7.0.1",
+    "jsdom": "^31.0.1",
+    "vite": "^7.3.7",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
   },
-  "proxy": "http://localhost:3001/",
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "start": "vite",
+    "build": "yarn lint && vite build",
+    "lint": "eslint src --ext .js,.jsx --max-warnings=0",
+    "test": "vitest run"
   },
   "eslintConfig": {
     "extends": "react-app",
