@@ -1,0 +1,103 @@
+name: Validate client security migration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: ['14.21.3', '22']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install locked client
+        working-directory: client
+        run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
+      - name: Build actual client
+        working-directory: client
+        env:
+          CI: 'true'
+        run: yarn build
+      - name: Install isolated browser harness
+        if: matrix.node == '22'
+        run: npm install --prefix "$RUNNER_TEMP/browser" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.64.1
+      - name: Exercise built client and real server in Chromium
+        if: matrix.node == '22'
+        run: |
+          cd server
+          yarn install --frozen-lockfile --ignore-scripts --non-interactive
+          node index.js > "$RUNNER_TEMP/server.log" 2>&1 &
+          pid=$!
+          trap 'status=$?; if [ "$status" -ne 0 ]; then cat "$RUNNER_TEMP/server.log"; fi; kill "$pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3001/api/test > /dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then exit 1; fi
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node "$GITHUB_WORKSPACE/client/security-browser.cjs"
+  existing-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked client
+        working-directory: client
+        run: yarn install --frozen-lockfile --ignore-scripts --non-interactive
+      - name: Run existing client tests
+        working-directory: client
+        env:
+          CI: 'true'
+        run: yarn test --watchAll=false --runInBand
+  compare-advisories:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: proposed
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare all severity advisory IDs
+        run: |
+          (cd baseline/client && yarn audit --json > "$RUNNER_TEMP/baseline.jsonl") || true
+          (cd proposed/client && yarn audit --json > "$RUNNER_TEMP/proposed.jsonl") || true
+          node - "$RUNNER_TEMP/baseline.jsonl" "$RUNNER_TEMP/proposed.jsonl" <<'NODE'
+          const fs = require('fs');
+          function findings(file) {
+            const events = fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+            const errors = events.filter(event => event.type === 'error');
+            if (errors.length || !events.some(event => event.type === 'auditSummary')) throw new Error(`Audit unavailable: ${JSON.stringify(errors)}`);
+            return new Set(events.filter(event => event.type === 'auditAdvisory').map(event => {
+              const advisory = event.data.advisory;
+              const id = advisory.github_advisory_id || advisory.url;
+              if (!advisory.module_name || !id) throw new Error('Audit advisory missing package or ID');
+              return `${advisory.module_name}:${id}`;
+            }));
+          }
+          const before = findings(process.argv[2]);
+          const after = findings(process.argv[3]);
+          const added = [...after].filter(id => !before.has(id));
+          console.log('Baseline advisory/package pairs:', before.size, 'proposed:', after.size, 'new:', added);
+          console.log('Remaining advisory/package pairs:', [...after].sort());
+          if (added.length) process.exitCode = 1;
+          NODE
